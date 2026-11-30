@@ -55,12 +55,15 @@
       </div>
     </div>
 
-    <label>Data de nascimento</label>
-    <input type="date" id="f-data-nascimento" min="1900-01-01">
-    <div class="ajuda">Opcional. Serve apenas para a associação te poder dar os parabéns no aniversário. Não é divulgada.</div>
-
-    <label>Tipo de sócio pretendido</label>
-    <select id="f-tipo" onchange="atualizarValorQuota()"><option value="">A carregar…</option></select>
+    <div class="linha2">
+      <div><label>Data de nascimento</label>
+        <input type="date" id="f-data-nascimento" min="1900-01-01">
+      </div>
+      <div><label>Tipo de sócio pretendido</label>
+        <select id="f-tipo" onchange="atualizarValorQuota()"><option value="">A carregar…</option></select>
+      </div>
+    </div>
+    <div class="ajuda">Data de nascimento: opcional. Serve apenas para a associação te poder dar os parabéns no aniversário. Não é divulgada.</div>
 
     <label>Telemóvel</label>
     <input type="tel" id="f-tel" placeholder="9XXXXXXXX">
