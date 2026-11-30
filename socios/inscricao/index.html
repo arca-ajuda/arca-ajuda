@@ -55,6 +55,10 @@
       </div>
     </div>
 
+    <label>Data de nascimento</label>
+    <input type="date" id="f-data-nascimento" min="1900-01-01">
+    <div class="ajuda">Opcional. Serve apenas para a associação te poder dar os parabéns no aniversário. Não é divulgada.</div>
+
     <label>Tipo de sócio pretendido</label>
     <select id="f-tipo" onchange="atualizarValorQuota()"><option value="">A carregar…</option></select>
 
@@ -239,6 +243,13 @@ async function submeterInscricao(){
     return;
   }
 
+  const dataNasc = document.getElementById('f-data-nascimento').value || null;
+  if(dataNasc && (dataNasc > new Date().toISOString().slice(0,10) || dataNasc < '1900-01-01')){
+    erroEl.textContent = 'A data de nascimento não parece válida.';
+    erroEl.style.display='block';
+    return;
+  }
+
   const btn = document.getElementById('btn-submeter');
   btn.disabled = true; btn.textContent = 'A enviar...';
 
@@ -280,15 +291,18 @@ async function submeterInscricao(){
   };
 
   try{
-    const res = await fetch(`${SUPA_URL}/rest/v1/rpc/inscrever_socio`, {
+    const enviar = (funcao, corpo) => fetch(`${SUPA_URL}/rest/v1/rpc/${funcao}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': SUPA_KEY,
         'Authorization': 'Bearer ' + SUPA_KEY
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(corpo)
     });
+    // função nova (com data de nascimento); se por algum motivo não existir, usa a antiga sem esse campo
+    let res = await enviar('inscrever_socio_v2', Object.assign({}, payload, { p_data_nascimento: dataNasc }));
+    if(res.status === 404){ res = await enviar('inscrever_socio', payload); }
     if(!res.ok){
       const txt = await res.text();
       throw new Error(txt || ('Erro '+res.status));
