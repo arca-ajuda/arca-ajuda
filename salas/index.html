@@ -747,7 +747,7 @@ function renderFolha(){
   const anoTxt=ini.getFullYear()+'/'+String(ini.getFullYear()+1).slice(2);
   const salasT=D.salas.filter(x=>x.tipo!=='campo'), campos=D.salas.filter(x=>x.tipo==='campo');
   const usadas=D.atividades.slice(); // todas as atividades da lista, como no mapa original
-  let h=`<div class="page-head"><div><h2>Mapa das atividades</h2><p>Por segurança o mapa abre bloqueado: liga «Editar» na barra para alterar; depois escolhe a atividade e clica/arrasta nas meias-horas, ou clica nos textos para os alterar. Dúvidas: <a href="#" onclick="abrirAjuda();return false">❓ Ajuda</a>.</p></div></div>`;
+  let h=`<div class="page-head"><div><h2>Mapa das atividades</h2></div></div>`;
   h+=`<div class="folha-tools"><button class="btn btn-primary" onclick="imprimirFolha()">🖶 Imprimir / guardar PDF</button><label class="small muted"><input type="checkbox" ${folhaMostraValores?'checked':''} onchange="folhaMostraValores=this.checked;renderFolha()"> Juntar tabela de valores a pagar por mês</label></div>`;
   h+=`<div class="paleta-sticky">${paletaHtml(renderFolha)}</div>`;
   h+=`<div class="folha${edicaoAtiva?'':' bloqueada'}" id="folha">`;
