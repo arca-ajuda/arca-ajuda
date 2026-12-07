@@ -199,6 +199,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2E6199!import
   <div class="ml-grupo">Protocolos</div>
   <button class="ml-btn ml-azul" data-ml="protocolos" onclick="irPara(&#39;protocolos&#39;)"><span class="ml-lbl">Lista de Protocolos</span><span class="ml-ico">🤝</span></button>
   <button class="ml-btn ml-laranja" onclick="openModalProtocolo()"><span class="ml-lbl">+ Novo Protocolo</span><span class="ml-ico">📜</span></button>
+  <div class="ml-grupo">Declarações</div>
+  <button class="ml-btn ml-roxo" data-ml="declaracoes" onclick="irPara(&#39;declaracoes&#39;)"><span class="ml-lbl">Lista de Declarações</span><span class="ml-ico">🧾</span></button>
+  <button class="ml-btn ml-marinho" onclick="openModalDeclaracao()"><span class="ml-lbl">+ Nova Declaração</span><span class="ml-ico">✒️</span></button>
   <div class="ml-grupo">Modelos</div>
   <button class="ml-btn ml-verde" data-ml="modelos" onclick="irPara(&#39;modelos&#39;)"><span class="ml-lbl">Modelos de texto</span><span class="ml-ico">📑</span></button>
   <div class="ml-rodape">ARCA d'Ajuda · Ofícios e Protocolos</div>
@@ -209,6 +212,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2E6199!import
     <button class="inner-tab active" onclick="irPara(&#39;lista&#39;)">📋 Lista</button>
     <button class="inner-tab" onclick="irPara(&#39;circulares&#39;)">📢 Circulares</button>
     <button class="inner-tab" onclick="irPara(&#39;protocolos&#39;)">🤝 Protocolos</button>
+    <button class="inner-tab" onclick="irPara(&#39;declaracoes&#39;)">🧾 Declarações</button>
     <button class="inner-tab" onclick="irPara(&#39;modelos&#39;)">📑 Modelos</button>
     <button class="inner-tab" onclick="irPara(&#39;config&#39;)">⚙️ Config</button>
   </div>
@@ -302,6 +306,35 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2E6199!import
       <span class="contador" id="pf-contagem">0 protocolos</span>
     </div>
     <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap" id="tabela-protocolos"><div class="empty-state">Nenhum protocolo encontrado. Carrega em "+ Novo Protocolo" para criar.</div></div></div>
+  </div>
+
+  <!-- DECLARAÇÕES -->
+  <div class="page" id="page-declaracoes">
+    <div class="page-header">
+      <div><div class="page-title">🧾 Declarações e certificados</div><div class="page-sub">Documentos passados a pedido do interessado — numerados, com papel timbrado e espaço para carimbo</div></div>
+      <div class="header-actions">
+        <button class="btn-secondary" onclick="exportarCSV(&#39;declaracao&#39;)">⬇ CSV</button>
+        <button class="btn-primary" onclick="openModalDeclaracao()">+ Nova Declaração</button>
+      </div>
+    </div>
+    <div class="metrics-grid" id="dc-metrics">
+    <div class="metric-card"><div class="metric-label">Total</div><div class="metric-value">0</div></div>
+    <div class="metric-card"><div class="metric-label">Este ano</div><div class="metric-value" style="color:var(--teal-d)">0</div></div>
+    <div class="metric-card"><div class="metric-label">Emitidas</div><div class="metric-value" style="color:#4A3F86">0</div></div>
+    <div class="metric-card"><div class="metric-label">Rascunhos</div><div class="metric-value" style="color:var(--amber-d)">0</div></div></div>
+    <div class="filters-bar">
+      <select class="filter-select" id="df-ano" onchange="renderDeclaracoes()"><option value="">Todos os anos</option></select>
+      <select class="filter-select" id="df-tipo" onchange="renderDeclaracoes()"><option value="">Todos os tipos</option></select>
+      <select class="filter-select" id="df-estado" onchange="renderDeclaracoes()">
+        <option value="">Todos os estados</option>
+        <option value="rascunho">Rascunho</option>
+        <option value="emitida">Emitida</option>
+        <option value="anulado">Anulada</option>
+      </select>
+      <input type="text" class="filter-input" id="df-busca" placeholder="Pesquisar nº, nome, finalidade..." oninput="renderDeclaracoes()">
+      <span class="contador" id="df-contagem">0 declarações</span>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap" id="tabela-declaracoes"><div class="empty-state">Nenhuma declaração encontrada. Carrega em "+ Nova Declaração" para criar.</div></div></div>
   </div>
 
   <!-- MODELOS -->
@@ -562,6 +595,54 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2E6199!import
       <button class="btn-secondary" onclick="closeModal(&#39;modal-protocolo&#39;)">Cancelar</button>
       <button class="btn-secondary" onclick="previewProtocolo()">👁 Pré-visualizar</button>
       <button class="btn-primary" id="pr-guardar-btn" onclick="saveProtocolo()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DECLARAÇÃO -->
+<div class="modal-overlay" id="modal-declaracao">
+  <div class="modal" style="max-width:780px">
+    <div class="modal-header">
+      <div class="modal-title" id="declaracao-modal-title">Nova Declaração</div>
+      <button class="modal-close" onclick="closeModal(&#39;modal-declaracao&#39;)">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <div class="form-group"><label>Tipo de declaração</label><select id="dc-tipo" onchange="aplicarModeloDeclaracao()"></select></div>
+        <div class="form-group"><label>Número (automático)</label><input type="text" id="dc-numero" readonly="" style="background:var(--bg3);color:var(--text-3)"></div>
+      </div>
+      <div class="card" style="background:#FBF8F0;box-shadow:none;border:0.5px solid #E2D5BC;margin:0;padding:12px 14px">
+        <div class="card-title" style="margin-bottom:10px">Interessado(a)</div>
+        <div class="form-row">
+          <div class="form-group"><label>Nome completo</label><input type="text" id="dc-nome" placeholder="Ex: Pedro António Ornelas Luís" oninput="preencherDadosDeclaracao()"></div>
+          <div class="form-group"><label>Documento</label><input type="text" id="dc-doc" placeholder="Cartão de Cidadão" oninput="preencherDadosDeclaracao()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>N.º do documento</label><input type="text" id="dc-docnum" placeholder="Ex: 15617079" oninput="preencherDadosDeclaracao()"></div>
+          <div class="form-group"><label>N.º de sócio / federado</label><input type="text" id="dc-num" placeholder="Ex: 334295" oninput="preencherDadosDeclaracao()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Época / ano letivo</label><input type="text" id="dc-epoca" placeholder="Ex: 2026/2027" oninput="preencherDadosDeclaracao()"></div>
+          <div class="form-group"><label>Data da declaração</label><input type="date" id="dc-data"></div>
+        </div>
+        <div class="ajuda" style="margin-top:6px">Estes campos preenchem sozinhos as marcas <b>{nome}</b>, <b>{doc}</b>, <b>{docnum}</b>, <b>{num}</b> e <b>{epoca}</b> no texto.</div>
+      </div>
+      <div class="form-group"><label>Finalidade (a que se destina)</label><input type="text" id="dc-finalidade" placeholder="Ex: instruir o processo de candidatura ao Estatuto de Estudante-Atleta junto da Universidade da Madeira (UMa)" oninput="preencherDadosDeclaracao()"><div class="ajuda">Entra no texto na marca <b>{finalidade}</b>.</div></div>
+      <div class="form-group"><label>Texto da declaração</label><textarea id="dc-corpo" style="min-height:230px"></textarea><div class="ajuda">Linhas em branco separam parágrafos. O título «DECLARAÇÃO» e a assinatura são acrescentados automaticamente.</div></div>
+      <div class="form-row">
+        <div class="form-group"><label>Assina pela ARCA</label><input type="text" id="dc-assinante" placeholder="Ex: João Silva — Presidente da Direção"><div class="ajuda">Deixa vazio para sair apenas «Pela Direção».</div></div>
+        <div class="form-group"><label>Escolher da Direção</label><select id="dc-dir-sel" onchange="if(this.value){document.getElementById(&#39;dc-assinante&#39;).value=this.value;}"><option value="">—</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Estado</label><select id="dc-estado"><option value="rascunho">Rascunho</option><option value="emitida">Emitida</option><option value="anulado">Anulada</option></select></div>
+        <div class="form-group"><label>Notas internas</label><input type="text" id="dc-notas" placeholder="Ex: entregue em mão ao próprio"></div>
+      </div>
+      <label class="ajuda" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dc-datavazia" style="width:auto"> Deixar a data em branco no papel (Funchal, ___ de _______ de {ano}), para preencher à mão</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal(&#39;modal-declaracao&#39;)">Cancelar</button>
+      <button class="btn-secondary" onclick="previewDeclaracao()">👁 Pré-visualizar</button>
+      <button class="btn-primary" id="dc-guardar-btn" onclick="saveDeclaracao()">Guardar</button>
     </div>
   </div>
 </div>
@@ -994,13 +1075,14 @@ async function sincronizarComDrive(o, manual){
   try{
     const isProtocolo = o.categoria==='protocolo';
     const isCircular = o.categoria==='circular';
+    const isDecl = o.categoria==='declaracao';
     const numero = fmtNum(o);
     const alvo = Object.assign({numeroTxt:numero}, o);
-    const html = isProtocolo ? construirHtmlProtocolo(alvo) : isCircular ? construirHtmlCircular(alvo) : construirHtmlOficio(alvo);
+    const html = isProtocolo ? construirHtmlProtocolo(alvo) : isCircular ? construirHtmlCircular(alvo) : isDecl ? construirHtmlDeclaracao(alvo) : construirHtmlOficio(alvo);
     const dataUrl = await gerarPdfDataUrlFromHtml(html);
     const rotulo = isProtocolo ? (o.dest||'') : (String(o.dest||'').split('\n')[0]||'');
     const fileName = nomeFicheiroSeguro(numero.replace(/\//g,'-')+(rotulo?' - '+rotulo:''))+'.pdf';
-    await uploadToGDriveReplace(dataUrl, fileName, 'application/pdf', isProtocolo?'Protocolos':isCircular?'Circulares':'Ofícios');
+    await uploadToGDriveReplace(dataUrl, fileName, 'application/pdf', isProtocolo?'Protocolos':isCircular?'Circulares':isDecl?'Declarações':'Ofícios');
     LS.set('arca_ultimo_sync_drive', new Date().toISOString());
     atualizarEstadoDrive();
     if(manual) toast('✓ PDF guardado na Google Drive!');
@@ -1395,6 +1477,36 @@ A Direção conta com a vossa presença.`},
 Para mais informações, contacte a Direção através dos meios habituais.
 
 A Direção agradece a atenção dispensada.`},
+  decl_socio:{categoria:'declaracao', label:'Declaração de sócio / quota em dia', dest:'', assunto:'Para os devidos efeitos',
+    corpo:`A {associacao} declara, para os devidos efeitos, que {nome}, portador(a) do {doc} n.º {docnum}, se encontra inscrito(a) nesta associação como sócio(a) n.º {num}, com a sua quota regularizada.
+
+A presente declaração é emitida a pedido do(a) interessado(a), destinando-se a {finalidade}.
+
+Por ser verdade, se emite a presente declaração, que vai devidamente assinada e carimbada.`},
+  decl_frequencia:{categoria:'declaracao', label:'Declaração de frequência / participação', dest:'', assunto:'Para os devidos efeitos',
+    corpo:`A {associacao} declara, para os devidos efeitos, que {nome}, portador(a) do {doc} n.º {docnum}, frequenta nesta associação [modalidade / ATL / atividade], na época {epoca}.
+
+A presente declaração é emitida a pedido do(a) interessado(a), destinando-se a {finalidade}.
+
+Por ser verdade, se emite a presente declaração, que vai devidamente assinada e carimbada.`},
+  decl_atleta_federado:{categoria:'declaracao', label:'Declaração de atleta federado', dest:'', assunto:'Instruir o processo de candidatura à atribuição do Estatuto de Estudante-Atleta junto da Universidade da Madeira (UMa)',
+    corpo:`A {associacao} declara, para os devidos efeitos, que {nome}, titular do {doc} n.º {docnum}, com o número de federado {num}, se encontra devidamente inscrito(a) neste clube como atleta federado(a), na época desportiva {epoca}.
+
+A presente declaração é emitida a pedido do(a) interessado(a), destinando-se a {finalidade}.
+
+Por ser verdade, se emite a presente declaração, que vai devidamente assinada e carimbada.`},
+  decl_voluntariado:{categoria:'declaracao', label:'Declaração de voluntariado / colaboração', dest:'', assunto:'Para os devidos efeitos',
+    corpo:`A {associacao} declara, para os devidos efeitos, que {nome}, portador(a) do {doc} n.º {docnum}, colabora com esta associação em regime de voluntariado, exercendo as funções de [funções desempenhadas], desde [data de início] até [data de fim ou «ao presente»].
+
+A presente declaração é emitida a pedido do(a) interessado(a), destinando-se a {finalidade}.
+
+Por ser verdade, se emite a presente declaração, que vai devidamente assinada e carimbada.`},
+  cert_participacao:{categoria:'declaracao', label:'Certificado de participação em evento/formação', dest:'', assunto:'Para os devidos efeitos',
+    corpo:`A {associacao} certifica que {nome}, portador(a) do {doc} n.º {docnum}, participou em [nome do evento / ação de formação], realizado(a) em [local], em [data ou período], com a duração de [n.º] horas.
+
+O presente certificado é emitido a pedido do(a) interessado(a), destinando-se a {finalidade}.
+
+Por ser verdade, se emite o presente certificado, que vai devidamente assinado e carimbado.`},
   outro:{label:'Outro', dest:'', assunto:'',
     corpo:`Exmos. Senhores,
 
@@ -1493,6 +1605,7 @@ async function carregarDirecao(){
   document.getElementById('of-dir-sel').innerHTML = opts;
   document.getElementById('pr-dir-sel').innerHTML = opts;
   document.getElementById('ci-dir-sel').innerHTML = opts;
+  document.getElementById('dc-dir-sel').innerHTML = opts;
   document.getElementById('cfg-dir-sel').innerHTML = '<option value="">Escolher da Direção…</option>'+direcao.map((d,i)=>`<option value="${i}">${esc(d.nome)} — ${esc(d.cargo)}</option>`).join('');
 }
 function preencherSelectsTipo(){
@@ -1504,6 +1617,9 @@ function preencherSelectsTipo(){
   document.getElementById('pf-tipo').innerHTML = '<option value="">Todos os tipos</option>'+pr;
   document.getElementById('ci-tipo').innerHTML = ci;
   document.getElementById('cf-tipo').innerHTML = '<option value="">Todos os tipos</option>'+ci;
+  const dc=tiposDaCategoria('declaracao').map(opt).join('');
+  document.getElementById('dc-tipo').innerHTML = dc;
+  document.getElementById('df-tipo').innerHTML = '<option value="">Todos os tipos</option>'+dc;
 }
 async function carregarOficios(){
   try{ oficios = await supaFetch('oficios?order=data.desc,seq.desc') || []; }
@@ -1513,14 +1629,15 @@ async function carregarOficios(){
     return;
   }
   const anos=[...new Set(oficios.map(o=>o.ano))].sort((a,b)=>b-a);
-  ['f-ano','pf-ano','cf-ano'].forEach(id=>{ const fa=document.getElementById(id); const atual=fa.value;
+  ['f-ano','pf-ano','cf-ano','df-ano'].forEach(id=>{ const fa=document.getElementById(id); const atual=fa.value;
     fa.innerHTML='<option value="">Todos os anos</option>'+anos.map(a=>`<option value="${a}">${a}</option>`).join('');
     if(anos.includes(Number(atual))) fa.value=atual; });
-  renderOficios(); renderProtocolos(); renderCirculares();
+  renderOficios(); renderProtocolos(); renderCirculares(); renderDeclaracoes();
 }
 function soOficios(){ return oficios.filter(o=>(o.categoria||'oficio')==='oficio'); }
 function soProtocolos(){ return oficios.filter(o=>o.categoria==='protocolo'); }
 function soCirculares(){ return oficios.filter(o=>o.categoria==='circular'); }
+function soDeclaracoes(){ return oficios.filter(o=>o.categoria==='declaracao'); }
 
 // ============================================================
 // LISTA
@@ -1528,6 +1645,7 @@ function soCirculares(){ return oficios.filter(o=>o.categoria==='circular'); }
 function diaChave(data){ return data ? data.split('-').reverse().join('') : ''; }
 function fmtNum(o){
   if(o.categoria==='protocolo') return 'P-'+String(o.seq).padStart(3,'0')+'/'+o.ano;
+  if(o.categoria==='declaracao') return 'D-'+String(o.seq).padStart(3,'0')+'/'+o.ano;
   if(o.categoria==='circular') return (diaChave(o.data)||o.ano||'—')+'/C'+String(o.seq).padStart(2,'0');
   return (diaChave(o.data)||o.ano||'—')+'/'+String(o.seq).padStart(2,'0');
 }
@@ -1624,7 +1742,14 @@ function acoesOficio(o){
     <button class="btn-edit" style="color:var(--coral-d)" onclick="abrirEliminar(${o.id})" title="Eliminar">🗑</button>`;
 }
 function exportarCSV(cat){
-  const prot = cat==='protocolo', circ = cat==='circular';
+  const prot = cat==='protocolo', circ = cat==='circular', decl = cat==='declaracao';
+  if(decl){
+    const l=[['Nº','Data','Tipo','Nome','Documento','N.º doc.','N.º sócio/federado','Época','Finalidade','Estado','Notas']];
+    soDeclaracoes().forEach(o=>{ const x=o.extra||{}; l.push([fmtNum(o),o.data||'',modelos[o.tipo]?.label||o.tipo||'',o.dest||'',x.doc||'',x.docnum||'',x.num||'',x.epoca||'',o.assunto||'',o.estado||'rascunho',o.notas||'']); });
+    const c='\uFEFF'+l.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+    const el=document.createElement('a'); el.href=URL.createObjectURL(new Blob([c],{type:'text/csv;charset=utf-8'})); el.download='declaracoes_arca.csv'; el.click();
+    return;
+  }
   const lista = prot ? soProtocolos() : circ ? soCirculares() : soOficios();
   const linhas=[prot?['Nº','Data','Tipo','Entidade','Representante','Objeto','Início','Fim','Estado','Notas']:['Nº','Data','Tipo','Destinatário','Assunto','Assinante','Estado','Notas']];
   lista.forEach(o=>{ const x=o.extra||{}; linhas.push(prot
@@ -1796,7 +1921,7 @@ function duplicarOficio(id){
 // IMPRESSÃO — papel timbrado
 // ============================================================
 function previewOficio(){ const f=lerFormulario(); const of=editingId?oficios.find(o=>o.id===editingId):null; imprimirOficio(Object.assign({numeroTxt: of?fmtNum(of):'(sem número — rascunho)'}, f)); }
-function imprimirOficioById(id){ const o=oficios.find(x=>x.id===id); if(!o) return; if(o.categoria==='protocolo') imprimirProtocolo(Object.assign({numeroTxt:fmtNum(o)},o)); else if(o.categoria==='circular') imprimirCircular(Object.assign({numeroTxt:fmtNum(o)},o)); else imprimirOficio(Object.assign({numeroTxt:fmtNum(o)},o)); }
+function imprimirOficioById(id){ const o=oficios.find(x=>x.id===id); if(!o) return; if(o.categoria==='protocolo') imprimirProtocolo(Object.assign({numeroTxt:fmtNum(o)},o)); else if(o.categoria==='circular') imprimirCircular(Object.assign({numeroTxt:fmtNum(o)},o)); else if(o.categoria==='declaracao') imprimirDeclaracao(Object.assign({numeroTxt:fmtNum(o)},o)); else imprimirOficio(Object.assign({numeroTxt:fmtNum(o)},o)); }
 function imprimirOficio(of){
   const html = construirHtmlOficio(of);
   const w=window.open('','_blank','width=900,height=1100');
@@ -2392,6 +2517,243 @@ async function guardarConfigAssinatura(){
 // ============================================================
 // NAVEGAÇÃO
 // ============================================================
+// ============================================================
+// DECLARAÇÕES E CERTIFICADOS
+// ============================================================
+let editingDeclId=null;
+function estadoDeclLabel(e){ return {rascunho:'Rascunho',emitida:'Emitida',anulado:'Anulada'}[e||'rascunho']||e; }
+function declCampos(){
+  return {
+    nome: (document.getElementById('dc-nome').value||'').trim(),
+    doc: (document.getElementById('dc-doc').value||'').trim() || 'Cartão de Cidadão',
+    docnum: (document.getElementById('dc-docnum').value||'').trim(),
+    num: (document.getElementById('dc-num').value||'').trim(),
+    epoca: (document.getElementById('dc-epoca').value||'').trim(),
+    finalidade: (document.getElementById('dc-finalidade').value||'').trim()
+  };
+}
+// Troca as marcas {nome}, {doc}, {docnum}, {num}, {epoca} e {finalidade} pelos campos do formulário.
+function substituirDecl(txt){
+  const c=declCampos();
+  return String(txt||'')
+    .replace(/\{nome\}/g, c.nome||'______________________')
+    .replace(/\{doc\}/g, c.doc)
+    .replace(/\{docnum\}/g, c.docnum||'____________')
+    .replace(/\{num\}/g, c.num||'____________')
+    .replace(/\{epoca\}/g, c.epoca||'__________')
+    .replace(/\{finalidade\}/g, c.finalidade||'os devidos efeitos');
+}
+// Guarda o modelo escolhido para reescrever o texto sempre que os dados do interessado mudam.
+let _declBase='';
+function preencherDadosDeclaracao(){
+  if(!_declBase) return;
+  const data=document.getElementById('dc-data').value;
+  document.getElementById('dc-corpo').value = substituirDecl(substituirEtiquetas(_declBase, data));
+}
+function openModalDeclaracao(id){
+  editingDeclId = id||null;
+  const o = id ? oficios.find(x=>x.id===id) : null; const x=(o&&o.extra)||{};
+  document.getElementById('declaracao-modal-title').textContent = o ? `Editar Declaração ${fmtNum(o)}` : 'Nova Declaração';
+  document.getElementById('dc-numero').value = o ? fmtNum(o) : 'atribuído ao guardar';
+  const tipos=tiposDaCategoria('declaracao'); document.getElementById('dc-tipo').value = (o&&o.tipo) || tipos[0] || '';
+  document.getElementById('dc-nome').value = (o&&o.dest)||'';
+  document.getElementById('dc-doc').value = x.doc||'Cartão de Cidadão';
+  document.getElementById('dc-docnum').value = x.docnum||'';
+  document.getElementById('dc-num').value = x.num||'';
+  document.getElementById('dc-epoca').value = x.epoca||'';
+  document.getElementById('dc-finalidade').value = (o&&o.assunto)||'';
+  document.getElementById('dc-data').value = (o&&o.data)||new Date().toISOString().slice(0,10);
+  document.getElementById('dc-corpo').value = (o&&o.corpo)||'';
+  document.getElementById('dc-assinante').value = (o&&o.assinante)||assinantePadraoTexto();
+  document.getElementById('dc-estado').value = (o&&o.estado)||'rascunho';
+  document.getElementById('dc-notas').value = (o&&o.notas)||'';
+  document.getElementById('dc-datavazia').checked = !!x.data_em_branco;
+  document.getElementById('dc-dir-sel').value='';
+  _declBase='';
+  if(!o) aplicarModeloDeclaracao(true);
+  openModal('modal-declaracao');
+}
+function aplicarModeloDeclaracao(silencioso){
+  const tipo=document.getElementById('dc-tipo').value; const m=modelos[tipo]; if(!m) return;
+  const atual=document.getElementById('dc-corpo').value.trim();
+  if(!silencioso && atual && !confirm('Substituir o texto atual pelo modelo deste tipo?')) return;
+  _declBase = m.corpo||'';
+  if(m.assunto && !document.getElementById('dc-finalidade').value.trim()) document.getElementById('dc-finalidade').value = m.assunto;
+  preencherDadosDeclaracao();
+}
+function lerFormularioDeclaracao(){
+  const c=declCampos();
+  return {
+    categoria:'declaracao',
+    tipo: document.getElementById('dc-tipo').value,
+    dest: c.nome,
+    data: document.getElementById('dc-data').value || new Date().toISOString().slice(0,10),
+    assunto: c.finalidade,
+    corpo: substituirDecl(document.getElementById('dc-corpo').value).trim(),
+    assinante: document.getElementById('dc-assinante').value.trim(),
+    estado: document.getElementById('dc-estado').value,
+    notas: document.getElementById('dc-notas').value.trim() || null,
+    extra: { doc:c.doc, docnum:c.docnum, num:c.num, epoca:c.epoca, data_em_branco: document.getElementById('dc-datavazia').checked }
+  };
+}
+async function saveDeclaracao(){
+  const f=lerFormularioDeclaracao();
+  if(!f.dest||!f.corpo){ toast('O nome do interessado e o texto da declaração são obrigatórios.',false); return; }
+  const btn=document.getElementById('dc-guardar-btn'); btn.disabled=true; btn.textContent='A guardar…';
+  try{
+    let gravado=null;
+    if(editingDeclId){
+      const rows=await supaFetch('oficios?id=eq.'+editingDeclId,'PATCH',Object.assign({},f,{atualizado_em:new Date().toISOString()}));
+      const i=oficios.findIndex(o=>o.id===editingDeclId); if(i>=0&&rows&&rows[0]) oficios[i]=rows[0];
+      if(rows&&rows[0]) gravado=rows[0];
+      toast('Declaração atualizada ✓');
+    } else {
+      const ano=new Date(f.data+'T12:00:00').getFullYear();
+      const seq=await proximoSeq('declaracao',ano);
+      const rows=await supaFetch('oficios','POST',Object.assign({},f,{ano,seq}));
+      if(rows&&rows[0]) { oficios.unshift(rows[0]); gravado=rows[0]; }
+      toast(`Declaração D-${String(seq).padStart(3,'0')}/${ano} guardada ✓`);
+    }
+    editingDeclId=null; closeModal('modal-declaracao'); await carregarOficios();
+    if(gravado) sincronizarSilencioso(gravado);
+  }catch(e){ console.error(e); toast('Erro ao guardar: '+e.message.slice(0,120),false); }
+  finally{ btn.disabled=false; btn.textContent='Guardar'; }
+}
+function duplicarDeclaracao(id){
+  const o=oficios.find(x=>x.id===id); if(!o) return; const x=o.extra||{};
+  openModalDeclaracao();
+  document.getElementById('dc-tipo').value=o.tipo;
+  document.getElementById('dc-nome').value=o.dest||'';
+  document.getElementById('dc-doc').value=x.doc||'Cartão de Cidadão';
+  document.getElementById('dc-docnum').value=x.docnum||'';
+  document.getElementById('dc-num').value=x.num||'';
+  document.getElementById('dc-epoca').value=x.epoca||'';
+  document.getElementById('dc-finalidade').value=o.assunto||'';
+  document.getElementById('dc-corpo').value=o.corpo||'';
+  document.getElementById('dc-assinante').value=o.assinante||assinantePadraoTexto();
+  document.getElementById('declaracao-modal-title').textContent=`Nova Declaração (cópia de ${fmtNum(o)})`;
+}
+function previewDeclaracao(){ const f=lerFormularioDeclaracao(); const o=editingDeclId?oficios.find(x=>x.id===editingDeclId):null; imprimirDeclaracao(Object.assign({numeroTxt:o?fmtNum(o):'(sem número — rascunho)'},f)); }
+function imprimirDeclaracao(o){
+  const html = construirHtmlDeclaracao(o);
+  const w=window.open('','_blank','width=900,height=1100');
+  if(w){ w.document.write(html); w.document.close(); } else toast('O browser bloqueou a janela. Permite pop-ups para este site.',false);
+}
+function renderDeclaracoes(){
+  const fA=document.getElementById('df-ano').value, fT=document.getElementById('df-tipo').value, fE=document.getElementById('df-estado').value;
+  const fB=(document.getElementById('df-busca').value||'').toLowerCase();
+  const todos=soDeclaracoes(); let list=[...todos];
+  if(fA) list=list.filter(o=>String(o.ano)===fA);
+  if(fT) list=list.filter(o=>o.tipo===fT);
+  if(fE) list=list.filter(o=>(o.estado||'rascunho')===fE);
+  if(fB) list=list.filter(o=>fmtNum(o).toLowerCase().includes(fB)||(o.dest||'').toLowerCase().includes(fB)||(o.assunto||'').toLowerCase().includes(fB)||((o.extra||{}).docnum||'').toLowerCase().includes(fB)||((o.extra||{}).num||'').toLowerCase().includes(fB));
+  document.getElementById('df-contagem').textContent = (fA||fT||fE||fB) ? `${list.length} de ${todos.length}` : `${todos.length} declarações`;
+  const anoAtual=new Date().getFullYear();
+  document.getElementById('dc-metrics').innerHTML=`
+    <div class="metric-card"><div class="metric-label">Total</div><div class="metric-value">${todos.length}</div></div>
+    <div class="metric-card"><div class="metric-label">Em ${anoAtual}</div><div class="metric-value" style="color:var(--teal-d)">${todos.filter(o=>o.ano===anoAtual).length}</div></div>
+    <div class="metric-card"><div class="metric-label">Emitidas</div><div class="metric-value" style="color:#4A3F86">${todos.filter(o=>o.estado==='emitida').length}</div></div>
+    <div class="metric-card"><div class="metric-label">Rascunhos</div><div class="metric-value" style="color:var(--amber-d)">${todos.filter(o=>(o.estado||'rascunho')==='rascunho').length}</div></div>`;
+  const el=document.getElementById('tabela-declaracoes');
+  if(!list.length){ el.innerHTML='<div class="empty-state">Nenhuma declaração encontrada. Carrega em "+ Nova Declaração" para criar.</div>'; return; }
+  el.innerHTML=`<table><thead><tr><th>Nº</th><th>Data</th><th>Tipo</th><th>Nome</th><th>Finalidade</th><th>Estado</th><th></th></tr></thead><tbody>${list.map(o=>`<tr>
+    <td style="font-weight:700;color:var(--navy);white-space:nowrap">${fmtNum(o)}</td>
+    <td style="white-space:nowrap;font-size:12px">${fmtData(o.data)}</td>
+    <td><span class="badge badge-tipo">${esc((modelos[o.tipo]&&modelos[o.tipo].label||o.tipo||'—').replace(/^Declaração de /i,''))}</span></td>
+    <td style="font-size:12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(o.dest)}">${esc(o.dest||'—')}</td>
+    <td style="font-size:12px;color:var(--text-2);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(o.assunto)}">${esc(o.assunto||'—')}</td>
+    <td><span class="badge ${o.estado==='emitida'?'badge-enviado':'badge-rascunho'}">${estadoDeclLabel(o.estado)}</span></td>
+    <td><div class="td-actions">
+      <button class="btn-edit" onclick="openModalDeclaracao(${o.id})" title="Editar">✏</button>
+      <button class="btn-edit" onclick="imprimirOficioById(${o.id})" title="Imprimir / PDF">🖨</button>
+      <button class="btn-edit" onclick="sincronizarOficioDrive(${o.id})" title="Guardar/atualizar PDF na Google Drive">☁️</button>
+      <button class="btn-edit" onclick="duplicarDeclaracao(${o.id})" title="Duplicar">⧉</button>
+      <button class="btn-edit" style="color:var(--coral-d)" onclick="abrirEliminar(${o.id})" title="Eliminar">🗑</button>
+    </div></td>
+  </tr>`).join('')}</tbody></table>`;
+}
+// Papel timbrado da declaração: título ao centro, texto justificado, local/data e espaço para carimbo.
+function construirHtmlDeclaracao(o){
+  const x=o.extra||{};
+  const nome = assoc.assoc_nome || "ARCA d'Ajuda";
+  const sub = 'Associação Recreativa e Cultural da Ajuda';
+  const logoHtml = logoData ? `<img src="${logoData}" style="height:70px;width:70px;object-fit:cover;border-radius:50%">` : '<div style="font-size:22px;font-weight:700;color:#1a3a6b">ARCA</div>';
+  const logoSmall = logoData ? `<img src="${logoData}" style="height:28px;width:28px;object-fit:cover;border-radius:50%">` : '';
+  const d = o.data ? new Date(o.data+'T12:00:00') : new Date();
+  const dataFmt = d.toLocaleDateString('pt-PT',{day:'2-digit',month:'long',year:'numeric'});
+  const localData = x.data_em_branco ? `Funchal, ____ de __________________ de ${d.getFullYear()}.` : `Funchal, ${dataFmt}.`;
+  const contactos=[assoc.assoc_morada, assoc.assoc_tel?('Tel. '+assoc.assoc_tel):'', assoc.assoc_email, assoc.assoc_site].filter(Boolean);
+  const nifTxt = assoc.assoc_nif ? 'NIF '+assoc.assoc_nif : '';
+  const ehCert = /certificado/i.test((modelos[o.tipo]&&modelos[o.tipo].label)||'') || /certifica/i.test(o.corpo||'');
+  const titulo = ehCert ? 'CERTIFICADO' : 'DECLARAÇÃO';
+  const paragrafos = String(o.corpo||'').replace(/\r/g,'').split(/\n{2,}/).map(pp=>'<p>'+esc(pp).replace(/\n/g,'<br>')+'</p>').join('');
+  const assinLinhas = String(o.assinante||'').split(' — ');
+  const html=`<!DOCTYPE html><html lang="pt"><head><meta charset="UTF-8"><title>${titulo} ${esc(o.numeroTxt||'')}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+    @page{size:A4;margin:18mm 18mm 28mm}
+    body{font-family:'Times New Roman',Times,serif;font-size:12pt;color:#111;background:#e5e7eb;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:60px 0 40px}
+    @media print{
+      .noprint{display:none!important}
+      body{background:#fff;padding:0}
+      .pagina{box-shadow:none!important;margin:0!important;width:auto!important;min-height:0!important;display:block!important}
+      .timbrado{padding:0 0 8mm!important}
+      .conteudo{padding:14mm 0!important}
+      .rodape-timbrado{position:fixed!important;left:0!important;right:0!important;bottom:0!important;margin-top:0!important;padding:5mm 0!important;background:#fff!important}
+    }
+    .noprint{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:99;background:#fff;padding:8px 16px;border-radius:30px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+    .noprint button{padding:8px 20px;border:none;border-radius:20px;font-size:13px;cursor:pointer;font-family:Arial}
+    .p{background:#1a3a6b;color:#fff}.s{background:#555;color:#fff}
+    .pagina{width:210mm;min-height:297mm;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.15);display:flex;flex-direction:column;position:relative}
+    .timbrado{display:flex;align-items:center;justify-content:space-between;padding:14mm 18mm 8mm;border-bottom:3px solid #1a3a6b}
+    .timbrado-esq{display:flex;align-items:center;gap:12px}
+    .org-nome{font-weight:bold;font-size:15pt;color:#1a3a6b;line-height:1.3}
+    .conteudo{padding:16mm 18mm;flex:1}
+    .titulo-doc{text-align:center;font-weight:bold;font-size:15pt;letter-spacing:4px;color:#1a3a6b;margin:6mm 0 12mm}
+    .corpo p{line-height:2;font-size:12pt;text-align:justify;margin-bottom:14pt;text-indent:1.2cm}
+    .local{margin-top:14mm;font-size:12pt}
+    .assinatura-area{margin-top:16mm;display:flex;justify-content:space-between;align-items:flex-end;gap:20mm}
+    .carimbo{flex:1;border:1px dashed #bbb;border-radius:8px;height:34mm;display:flex;align-items:center;justify-content:center;color:#bbb;font-family:Arial;font-size:8.5pt;letter-spacing:1px}
+    .assin{text-align:center;min-width:72mm}
+    .assin-pela{font-size:11pt;margin-bottom:2mm}
+    .assin-linha{width:210px;border-top:1px solid #333;margin:16mm auto 6px}
+    .assin-nome{font-size:10.5pt;font-weight:bold}.assin-cargo{font-size:9.5pt;color:#555}
+    .rodape-timbrado{border-top:1.5px solid #1a3a6b;padding:5mm 18mm;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}
+    .rodape-texto{font-size:7.5pt;color:#666;text-align:center;line-height:1.6;flex:1}
+    .rodape-num{font-size:8pt;color:#999;text-align:right;white-space:nowrap}
+    .ref{font-size:9pt;color:#555;text-align:right}
+    .selo-anulado{position:absolute;top:6mm;left:18mm;transform:rotate(-8deg);border:3px solid #B5432A;color:#B5432A;font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:19pt;letter-spacing:3px;padding:4px 16px;border-radius:8px;opacity:.85;z-index:5;background:rgba(255,255,255,.35)}
+  </style></head><body>
+  <div class="noprint"><button class="p" onclick="window.print()">🖨 Imprimir / PDF</button><button class="s" onclick="window.close()">✕ Fechar</button></div>
+  <div class="pagina">
+    ${o.estado==='anulado'?'<div class="selo-anulado">ANULADA</div>':''}
+    <div class="timbrado">
+      <div class="timbrado-esq">${logoHtml}<div class="org-nome">${esc(nome)}</div></div>
+    </div>
+    <div class="conteudo">
+      <div class="ref">Ref.: <strong>${esc(o.numeroTxt||'—')}</strong></div>
+      <div class="titulo-doc">${titulo}</div>
+      <div class="corpo">${paragrafos}</div>
+      <div class="local">${esc(localData)}</div>
+      <div class="assinatura-area">
+        <div class="carimbo">CARIMBO</div>
+        <div class="assin">
+          <div class="assin-pela">Pela Direção da ${esc(nome)}</div>
+          <div class="assin-linha"></div>
+          ${assinLinhas[0]?`<div class="assin-nome">${esc(assinLinhas[0])}</div>`:''}
+          ${assinLinhas[1]?`<div class="assin-cargo">${esc(assinLinhas.slice(1).join(' — '))}</div>`:''}
+        </div>
+      </div>
+    </div>
+    <div class="rodape-timbrado">
+      <div>${logoSmall}</div>
+      <div class="rodape-texto">${esc(nome)} — ${esc(sub)}${nifTxt?' · '+esc(nifTxt):''}<br>${esc(contactos.join(' · ')||'Funchal, Madeira')}</div>
+      <div class="rodape-num">${titulo==='CERTIFICADO'?'Certificado':'Declaração'} ${esc(o.numeroTxt||'—')}</div>
+    </div>
+  </div></body></html>`;
+  return html;
+}
+
 function irPara(p){
   document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
   document.getElementById('page-'+p)?.classList.add('active');
@@ -2400,6 +2762,7 @@ function irPara(p){
   if(p==='modelos') renderModelos();
   if(p==='protocolos') renderProtocolos();
   if(p==='circulares') renderCirculares();
+  if(p==='declaracoes') renderDeclaracoes();
   if(p==='config') renderConfig();
   document.querySelector('.main').scrollTop=0;
 }
