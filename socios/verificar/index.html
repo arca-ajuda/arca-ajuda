@@ -7,7 +7,8 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:-apple-system,Arial,sans-serif;background:linear-gradient(135deg,#1B4570,#2E6199);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-  .card{background:#fff;border-radius:20px;padding:32px 28px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center}
+  #fogo{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+  .card{background:#fff;border-radius:20px;padding:32px 28px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;position:relative;z-index:10}
   .titulo{font-size:13px;font-weight:700;color:#1B4570;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
   .sub{font-size:11px;color:#888;margin-bottom:20px}
   .nome{font-size:20px;font-weight:700;color:#222;margin-bottom:4px}
@@ -18,12 +19,22 @@
   .selo.mau{background:#FAECE7;color:#712B13}
   .selo.isento{background:#DCE7F0;color:#1B4570}
   .detalhe{font-size:12.5px;color:#666;line-height:1.6}
+  .nota{margin-top:16px;padding:12px 14px;border-radius:12px;font-size:12.5px;line-height:1.55;text-align:left}
+  .nota.amarela{background:#FAEEDA;color:#633806;border:1px solid #EFD9AE}
+  .nota.vermelha{background:#FAECE7;color:#712B13;border:1px solid #EFCCBE}
+  .nota b{font-weight:700}
+  .aniv{margin-top:18px;padding:16px 14px;border-radius:14px;background:linear-gradient(135deg,#FFF3D6,#FFE4EC);border:1px solid #F3D9B0}
+  .aniv .ap{font-size:17px;font-weight:800;color:#8A4B00;margin-bottom:5px}
+  .aniv .am{font-size:12.5px;color:#7A4A2B;line-height:1.55}
+  .msg{margin-top:16px;padding:12px 14px;border-radius:12px;background:#F2F5F8;border:1px solid #DFE6ED;color:#3C4A57;font-size:12.5px;line-height:1.55}
+  .banner{display:block;width:100%;border-radius:12px;margin-bottom:16px}
   .loading{color:#888;font-size:13px}
   .erro{color:#A23B2E;font-size:13px}
   .rodape{margin-top:20px;font-size:10.5px;color:#aaa}
 </style>
 </head>
 <body>
+<canvas id="fogo"></canvas>
 <div class="card" id="card">
   <div class="loading">A verificar...</div>
 </div>
@@ -31,6 +42,11 @@
 <script>
 const SUPA_URL = 'https://yfsyifypsrqnwkqkfrnm.supabase.co';
 const SUPA_KEY = 'sb_publishable_AkzlMeHlYHDyl0HzeC7_qg__j_Y6C9W';
+const CAB = {'apikey': SUPA_KEY, 'Authorization': 'Bearer '+SUPA_KEY};
+
+function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function dataPt(d){ return d ? new Date(d+'T12:00:00').toLocaleDateString('pt-PT') : ''; }
+function primeiroNome(n){ return String(n||'').trim().split(/\s+/)[0] || ''; }
 
 function getSituacaoAtual(s){
   if(s.isento) return 'ISENTO';
@@ -43,6 +59,60 @@ function getSituacaoAtual(s){
   return 'EM DIA';
 }
 
+// Definições editáveis pela direção (app de sócios → Definições).
+async function lerConfig(){
+  try{
+    const r = await fetch(`${SUPA_URL}/rest/v1/definicoes?chave=eq.cartao_qr&select=valor`, {headers: CAB});
+    if(!r.ok) return {};
+    const d = await r.json();
+    return (d[0] && d[0].valor) || {};
+  }catch(e){ return {}; }
+}
+
+/* ---- fogo de artifício ---- */
+function fogoDeArtificio(segundos){
+  const cv = document.getElementById('fogo');
+  const ctx = cv.getContext('2d');
+  let W, H;
+  function medir(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  medir(); addEventListener('resize', medir);
+  const cores = ['#FFD166','#EF476F','#06D6A0','#118AB2','#FFFFFF','#F78C6B'];
+  let parts = [];
+  function rebentar(x, y){
+    const cor = cores[(Math.random()*cores.length)|0];
+    const n = 42 + (Math.random()*18|0);
+    for(let i=0;i<n;i++){
+      const a = (Math.PI*2*i)/n + Math.random()*0.2;
+      const v = 2 + Math.random()*3.4;
+      parts.push({x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, vida: 1, cor});
+    }
+  }
+  const fim = Date.now() + segundos*1000;
+  let prox = 0;
+  function passo(){
+    ctx.clearRect(0,0,W,H);
+    ctx.globalCompositeOperation = 'lighter';
+    const agora = Date.now();
+    if(agora < fim && agora > prox){
+      prox = agora + 420 + Math.random()*520;
+      rebentar(W*(0.15+Math.random()*0.7), H*(0.12+Math.random()*0.42));
+    }
+    for(const p of parts){
+      p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.vx *= 0.986; p.vy *= 0.986; p.vida -= 0.0125;
+      if(p.vida > 0){
+        ctx.globalAlpha = Math.max(p.vida,0);
+        ctx.fillStyle = p.cor;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    parts = parts.filter(p => p.vida > 0 && p.y < H+40);
+    ctx.globalAlpha = 1;
+    if(agora < fim || parts.length) requestAnimationFrame(passo);
+    else ctx.clearRect(0,0,W,H);
+  }
+  requestAnimationFrame(passo);
+}
+
 async function verificar(){
   const params = new URLSearchParams(location.search);
   const codigo = params.get('c');
@@ -53,11 +123,14 @@ async function verificar(){
   }
   try{
     // Proteção de dados: pede só o sócio deste código (função verificar_socio), em vez de ler a lista de sócios.
-    const res = await fetch(`${SUPA_URL}/rest/v1/rpc/verificar_socio`, {
-      method: 'POST',
-      headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer '+SUPA_KEY, 'Content-Type': 'application/json'},
-      body: JSON.stringify({p_codigo: codigo})
-    });
+    const [res, cfg] = await Promise.all([
+      fetch(`${SUPA_URL}/rest/v1/rpc/verificar_socio`, {
+        method: 'POST',
+        headers: Object.assign({'Content-Type':'application/json'}, CAB),
+        body: JSON.stringify({p_codigo: codigo})
+      }),
+      lerConfig()
+    ]);
     if(!res.ok) throw new Error('Erro '+res.status);
     const data = await res.json();
     if(!data.length){
@@ -65,6 +138,23 @@ async function verificar(){
       return;
     }
     const s = data[0];
+    const banner = cfg.imagem ? `<img class="banner" src="${esc(cfg.imagem)}" alt="">` : '';
+
+    // Cartão já substituído por um novo: deixa de mostrar a situação da quota.
+    if(s.cartao_estado === 'substituido'){
+      card.innerHTML = `
+        ${banner}
+        <div class="titulo">ARCA d'Ajuda</div>
+        <div class="sub">Verificação de Sócio</div>
+        <div class="nome">${esc(s.nome)}</div>
+        <div class="selo mau">⛔ CARTÃO SUBSTITUÍDO</div>
+        <div class="detalhe">Este cartão deixou de ser válido${s.cartao_fim ? ' em '+dataPt(s.cartao_fim) : ''} porque foi emitido um cartão novo.</div>
+        <div class="nota vermelha">Se ainda não recebeste o teu <b>novo cartão de sócio</b>, contacta a ARCA d'Ajuda para o receberes.</div>
+        <div class="rodape">Informação atualizada em tempo real</div>
+      `;
+      return;
+    }
+
     const sit = getSituacaoAtual(s);
     const map = {
       'EM DIA': {cls:'ok', texto:'✅ QUOTA EM DIA'},
@@ -72,16 +162,37 @@ async function verificar(){
       'VENCIDO': {cls:'mau', texto:'❌ QUOTA VENCIDA'},
       'ISENTO': {cls:'isento', texto:'🎗️ ISENTO DE QUOTA'}
     }[sit];
-    const validStr = s.validade_quota ? new Date(s.validade_quota+'T12:00:00').toLocaleDateString('pt-PT') : '—';
+    const validStr = dataPt(s.validade_quota) || '—';
+    const notaCartao = s.cartao_estado === 'a_terminar'
+      ? `<div class="nota amarela">Foi emitido um <b>cartão novo</b> para este sócio. Este cartão ainda é válido${s.cartao_fim ? ' até <b>'+dataPt(s.cartao_fim)+'</b>' : ''}. Se ainda não o recebeste, contacta a ARCA d'Ajuda.</div>`
+      : '';
+
+    // Aniversário: mensagem editável nas Definições, com {nome} substituído.
+    const festa = !!s.aniversario && cfg.aniv_ativo !== false;
+    const avTit = (cfg.aniv_titulo || '🎉 Parabéns, {nome}!').replace(/\{nome\}/g, primeiroNome(s.nome));
+    const avMsg = (cfg.aniv_msg || 'A ARCA d\'Ajuda deseja-te um feliz aniversário e um dia muito especial!').replace(/\{nome\}/g, primeiroNome(s.nome));
+    const blocoAniv = festa
+      ? `<div class="aniv"><div class="ap">${esc(avTit)}</div><div class="am">${esc(avMsg)}</div></div>`
+      : '';
+    const blocoMsg = cfg.msg ? `<div class="msg">${esc(cfg.msg)}</div>` : '';
+
     card.innerHTML = `
+      ${banner}
       <div class="titulo">ARCA d'Ajuda</div>
       <div class="sub">Verificação de Sócio</div>
-      <div class="nome">${s.nome}</div>
-      <div class="num">${s.tipo||'Sócio'}</div>
+      <div class="nome">${esc(s.nome)}</div>
+      <div class="num">${esc(s.tipo||'Sócio')}</div>
       <div class="selo ${map.cls}">${map.texto}</div>
       <div class="detalhe">${sit==='ISENTO' ? 'Sócio isento do pagamento de quota.' : sit==='VENCIDO' ? 'Por favor contacta a associação para regularizar.' : 'Válido até '+validStr}</div>
+      ${notaCartao}
+      ${blocoAniv}
+      ${blocoMsg}
       <div class="rodape">Informação atualizada em tempo real</div>
     `;
+
+    if(festa && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      fogoDeArtificio(Number(cfg.aniv_segundos) || 9);
+    }
   }catch(e){
     console.error(e);
     card.innerHTML = '<div class="erro">Não foi possível verificar agora. Tenta mais tarde.</div>';
