@@ -312,6 +312,7 @@ tbody tr:hover{background:var(--surface-2);}
       <div class="ata-list" id="ataList"></div>
       <div class="sidebar-footer">
         <button class="side-link" data-nav="home">☰ Painel</button>
+        <button class="side-link" data-nav="antigas">⬆ Carregar atas antigas (PDF)</button>
         <button class="side-link" data-nav="config">🔑 PINs da Direção e definições</button>
         <div class="legend">Uma ata fechada pode ser corrigida durante 5 dias. Depois só reabre com o PIN de dois membros da Direção. A lista da Direção vem da app de Sócios.</div>
       </div>
@@ -377,12 +378,14 @@ tbody tr:hover{background:var(--surface-2);}
   <div class="modal-panel" style="width:min(640px,100%)">
     <h3>❓ Como usar o Livro de Atas</h3>
     <div style="font-size:13.5px;line-height:1.8;color:var(--ink)">
-      <p><b>1. Nova ata</b> — o número é atribuído automaticamente (1/2026, 2/2026…). Preenche o tipo de reunião, data, horas, local, quem presidiu e secretariou; marca as presenças (a lista vem da Direção registada na app de Sócios) e escreve a ordem de trabalhos.</p>
+      <p><b>1. Nova ata</b> — o número é atribuído automaticamente e continua a partir da ata com a data mais recente (depois da 12/2026 vem a 13/2026; se as atas forem numeradas de seguida, depois da 57 vem a 58). Podes sempre corrigi-lo no campo Número. Preenche o tipo de reunião, data, horas, local, quem presidiu e secretariou; marca as presenças (a lista vem da Direção registada na app de Sócios) e escreve a ordem de trabalhos.</p>
       <p><b>2. Texto</b> — escreve as deliberações no editor com negrito, itálico, títulos de ponto e listas. A correção ortográfica em português é a do navegador (sublinhado vermelho; botão direito para corrigir). Carrega em <b>💾 Guardar ata</b> (ou Ctrl+S) para guardar; de qualquer forma, as alterações são também guardadas automaticamente enquanto escreves.</p>
       <p><b>3. Imprimir</b> — botão 🖨. A ata sai em A4 com cabeçalho e rodapé em todas as páginas, os parágrafos traçados até à margem, a abertura por extenso e as linhas de assinatura. Escolhe "Guardar como PDF" para ficar com o ficheiro.</p>
       <p><b>4. Fechar</b> — quando a ata estiver aprovada, "Fechar ata". Durante 5 dias ainda podes corrigir; depois fica bloqueada.</p>
       <p><b>5. Reabrir</b> — uma ata bloqueada só volta a ser editável com o PIN de dois membros diferentes da Direção. Fica registado quem autorizou, quando e porquê, e o texto anterior é guardado.</p>
       <p><b>6. Google Drive</b> — ao fechar uma ata, o PDF é guardado automaticamente na pasta ARCA d'Ajuda / Atas do Google Drive (a mesma ligação da app de Sócios), e existe uma cópia de segurança de todas as atas em Backups. Se o Drive não estiver ligado, liga-o em "PINs da Direção e definições".</p>
+      <p><b>Atas antigas (PDF)</b> — em <b>⬆ Carregar atas antigas (PDF)</b> escolhes um ou vários PDF, indicas o número e a data de cada ata e carregas. Ficam no livro como «📄 Em PDF»: ao abrir vês o documento, e podes corrigir o número, a data, o tipo e o assunto, substituir o PDF ou eliminar a ata. As atas novas continuam a ser escritas em «+ Nova ata».</p>
+      <p><b>Eliminar</b> — por agora, eliminar uma ata pede apenas uma confirmação (a regra dos dois PINs para eliminar está suspensa enquanto se carregam as atas antigas; a reabertura de atas bloqueadas continua a pedir os dois PINs).</p>
       <p><b>7. PINs</b> — em "PINs da Direção" cada membro define o seu PIN. Os membros e cargos alteram-se na app de Sócios → Configurações → Direção, e aparecem aqui automaticamente.</p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" id="ajudaOk">Fechar</button></div>
@@ -473,6 +476,9 @@ function idbSet(k,v){ return idbOpen().then(function(db){ return new Promise(fun
    CONSTANTES
    ============================================================ */
 var DIAS_CORRECAO = 5;
+/* dez/2026: a pedido da Direção, enquanto se carregam as atas antigas, eliminar uma ata pede só uma confirmação.
+   Para voltar à regra dos dois PINs para eliminar atas já fechadas, pôr false. */
+var ELIMINAR_SEM_AUTORIZACAO = true;
 var TIPOS = ["Reunião de Direção","Assembleia Geral Ordinária","Assembleia Geral Extraordinária","Reunião do Conselho Fiscal","Outra reunião"];
 var ORGAO_POR_TIPO = {
   "Reunião de Direção":"a Direção",
@@ -598,23 +604,39 @@ function textoPlano(html){ var t=document.createElement("div"); t.innerHTML=html
    ESTADO DA ATA (rascunho / fechada / bloqueada / reaberta)
    ============================================================ */
 function estadoAta(a){
+  if(a.pdfPath) return "arquivo";   /* ata antiga, carregada em PDF: o texto está no ficheiro */
   if(!a.fechadaEm) return a.reaberta ? "reaberta" : "rascunho";
   var limite = addDays(a.fechadaEm, DIAS_CORRECAO);
   return (new Date() > limite) ? "bloqueada" : "fechada";
 }
-function podeEditar(a){ var e=estadoAta(a); return e!=="bloqueada"; }
+function podeEditar(a){ var e=estadoAta(a); return e!=="bloqueada" && e!=="arquivo"; }
 function pillHtml(a){
   var e=estadoAta(a);
+  if(e==="arquivo") return '<span class="pill pill-fechada">📄 Em PDF</span>';
   if(e==="rascunho") return '<span class="pill pill-rascunho">Rascunho</span>';
   if(e==="reaberta") return '<span class="pill pill-reaberta">Reaberta</span>';
   if(e==="fechada") return '<span class="pill pill-fechada">Fechada</span>';
   return '<span class="pill pill-bloqueada">🔒 Bloqueada</span>';
 }
+/* Número de uma ata em partes: «12/2026» -> {n:12, ano:2026}; «57» -> {n:57, ano:null}; outro texto -> null */
+function partesNumero(numero){
+  var m=String(numero||"").trim().match(/^(\d+)\s*(?:\/\s*(\d{4}))?$/);
+  return m ? {n:Number(m[1]), ano:m[2]?Number(m[2]):null} : null;
+}
+/* A numeração de uma ata nova continua a partir da ata com a DATA mais recente (em caso de empate, a de número mais alto),
+   e mantém o formato dessa ata: «n/ano» continua dentro do ano e recomeça em 1 num ano novo; «n» simples segue sempre (57 -> 58). */
 function proximoNumero(){
   var ano = new Date().getFullYear();
-  var max = 0;
-  state.atas.forEach(function(a){ if(a.ano===ano && a.seq>max) max=a.seq; });
-  return {seq:max+1, ano:ano, numero:(max+1)+"/"+ano};
+  var ult=null;
+  state.atas.forEach(function(a){
+    if(!a.data || !partesNumero(a.numero)) return;
+    if(!ult || a.data>ult.data || (a.data===ult.data && partesNumero(a.numero).n>partesNumero(ult.numero).n)) ult=a;
+  });
+  if(!ult) return {seq:1, ano:ano, numero:"1/"+ano};
+  var p=partesNumero(ult.numero);
+  if(p.ano===null) return {seq:p.n+1, ano:ano, numero:String(p.n+1)};
+  if(p.ano===ano) return {seq:p.n+1, ano:ano, numero:(p.n+1)+"/"+ano};
+  return {seq:1, ano:ano, numero:"1/"+ano};
 }
 function membrosComPin(){ return state.settings.membros.filter(function(m){ return m.pinHash; }); }
 
@@ -626,7 +648,7 @@ function membrosComPin(){ return state.settings.membros.filter(function(m){ retu
 var COLS = {numero:"numero", seq:"seq", ano:"ano", tipo:"tipo", data:"data", horaInicio:"hora_inicio", horaFim:"hora_fim", local:"local",
   presidiu:"presidiu", secretariou:"secretariou", presencas:"presencas", convidados:"convidados", ausencias:"ausencias", ordem:"ordem", corpo:"corpo",
   aberturaAuto:"abertura_auto", fechadaEm:"fechada_em", reaberta:"reaberta", fechos:"fechos", reaberturas:"reaberturas", versoes:"versoes",
-  criadaEm:"criada_em", atualizadaEm:"atualizada_em", driveFileId:"drive_file_id", driveEm:"drive_em"};
+  criadaEm:"criada_em", atualizadaEm:"atualizada_em", driveFileId:"drive_file_id", driveEm:"drive_em", pdfPath:"pdf_path", pdfNome:"pdf_nome"};
 function toRow(obj){ var r={}; Object.keys(COLS).forEach(function(k){ if(obj[k]!==undefined) r[COLS[k]]=obj[k]; }); if(r.data==="") r.data=null; if(r.fechada_em==="") r.fechada_em=null; return r; }
 function fromRow(r){
   var o={id:String(r.id)};
@@ -737,6 +759,7 @@ function navTo(view){
   if(view.name==="home") renderHome();
   else if(view.name==="ata") renderAta(view.id);
   else if(view.name==="config") renderConfig();
+  else if(view.name==="antigas") renderAntigas();
   renderSidebar();
   $("app").scrollIntoView({block:"start"});
 }
@@ -768,10 +791,10 @@ function renderSidebar(){
    PAINEL
    ============================================================ */
 function renderHome(){
-  var n={rascunho:0,reaberta:0,fechada:0,bloqueada:0};
+  var n={rascunho:0,reaberta:0,fechada:0,bloqueada:0,arquivo:0};
   state.atas.forEach(function(a){ n[estadoAta(a)]++; });
   var html='<div class="page-head"><div><h2>Livro de Atas</h2><div class="sub">'+esc(state.settings.assoc.nomeCompleto)+'</div></div>'
-    +'<div class="actions"><button class="btn btn-primary" id="homeNova">+ Nova ata</button></div></div>';
+    +'<div class="actions"><button class="btn btn-ghost" data-nav="antigas" title="Carregar atas antigas que já existem em PDF">⬆ Carregar atas antigas (PDF)</button><button class="btn btn-primary" id="homeNova">+ Nova ata</button></div></div>';
 
   if(state.loaded && membrosComPin().length<2) html+='<div class="status-banner"><span class="grow">Para a regra dos dois membros funcionar, pelo menos <b>dois membros da Direção</b> têm de definir o seu PIN em “PINs da Direção”.</span><button class="btn btn-ghost btn-sm" data-nav="config">Definir PINs</button></div>';
 
@@ -780,9 +803,10 @@ function renderHome(){
     +'<div class="summary-item"><span class="n tabular" style="color:var(--accent-dark)">'+(n.rascunho+n.reaberta)+'</span><span class="l">Em redação</span></div>'
     +'<div class="summary-item"><span class="n tabular" style="color:var(--primary)">'+n.fechada+'</span><span class="l">Fechadas (corrigíveis)</span></div>'
     +'<div class="summary-item"><span class="n tabular" style="color:var(--lock)">'+n.bloqueada+'</span><span class="l">Bloqueadas</span></div>'
+    +'<div class="summary-item"><span class="n tabular">'+n.arquivo+'</span><span class="l">Antigas em PDF</span></div>'
     +'</div>';
 
-  var recent=state.atas.slice().sort(function(a,b){ return (b.data||"").localeCompare(a.data||""); }).slice(0,12);
+  var recent=state.atas.slice().sort(function(a,b){ return (b.data||"").localeCompare(a.data||""); }).slice(0,30);
   if(recent.length){
     html+='<div class="table-wrap"><table><thead><tr><th>Ata</th><th>Reunião</th><th>Data</th><th>Estado</th><th>Ordem de trabalhos</th><th></th></tr></thead><tbody>';
     recent.forEach(function(a){
@@ -791,7 +815,7 @@ function renderHome(){
       if(e==="fechada") est+='<div style="font-size:10.5px;color:var(--ink-muted);margin-top:3px">corrigível até '+addDays(a.fechadaEm,DIAS_CORRECAO).toLocaleDateString("pt-PT")+'</div>';
       html+='<tr><td class="mono" style="font-weight:600">'+esc(a.numero)+'</td><td>'+esc(a.tipo)+'</td><td class="mono tabular">'+fmtDate(a.data)+'</td><td>'+est+'</td>'
         +'<td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((a.ordem||[]).filter(Boolean).join(" · ")||"—")+'</td>'
-        +'<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-open="'+esc(a.id)+'">Abrir</button> <button class="btn btn-ghost btn-sm" data-print="'+esc(a.id)+'">🖨</button></td></tr>';
+        +'<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-open="'+esc(a.id)+'">Abrir</button> <button class="btn btn-ghost btn-sm" data-print="'+esc(a.id)+'" title="'+(e==="arquivo"?"Abrir o PDF":"Pré-visualizar / imprimir")+'">'+(e==="arquivo"?"📄":"🖨")+'</button></td></tr>';
     });
     html+='</tbody></table></div>';
   } else {
@@ -836,6 +860,7 @@ function renderAta(id){
   var a=findAta(id);
   if(!a){ $("app").innerHTML='<div class="empty-state">Ata não encontrada (pode ter sido eliminada).</div>'; return; }
   state.currentId=id;
+  if(a.pdfPath){ renderAtaPdf(a); return; }
   var e=estadoAta(a), editavel=podeEditar(a);
   var html='';
   html+='<div class="page-head"><div>'+pillHtml(a)+'<h2 style="margin-top:6px">Ata n.º '+esc(a.numero)+'</h2><div class="sub">'+esc(a.tipo)+' · '+fmtDate(a.data)+'</div></div>'
@@ -920,7 +945,7 @@ function renderAta(id){
   if((a.versoes||[]).length) html+='<p style="font-size:12px;color:var(--ink-muted);margin:10px 0 0">'+a.versoes.length+' versão(ões) anterior(es) do texto guardada(s) para auditoria.</p>';
   html+='<p style="font-size:12.5px;margin:10px 0 0">☁ Google Drive: '+(a.driveFileId? 'PDF guardado em '+fmtDateTime(a.driveEm)+' · <a href="https://drive.google.com/file/d/'+esc(a.driveFileId)+'/view" target="_blank" rel="noopener">abrir no Drive</a>' : '<span style="color:var(--ink-muted)">ainda não guardada</span>')+' <span id="driveState" style="color:var(--ink-muted)"></span></p>';
   html+='<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">'
-    +(e==="rascunho" && !(a.fechos||[]).length ? '<button class="btn btn-danger btn-sm" id="btnEliminar">Eliminar rascunho</button>' : '<button class="btn btn-danger btn-sm" id="btnEliminarAuth">Eliminar ata (2 autorizações)</button>')
+    +((ELIMINAR_SEM_AUTORIZACAO || (e==="rascunho" && !(a.fechos||[]).length)) ? '<button class="btn btn-danger btn-sm" id="btnEliminar">'+(e==="rascunho" && !(a.fechos||[]).length ? 'Eliminar rascunho' : 'Eliminar ata')+'</button>' : '<button class="btn btn-danger btn-sm" id="btnEliminarAuth">Eliminar ata (2 autorizações)</button>')
     +'</div></div>';
 
   $("app").innerHTML=html;
@@ -974,7 +999,8 @@ function bindAtaEvents(a, editavel){
   var dv=$("btnDrive"); if(dv) dv.addEventListener("click", function(){ flushSave().then(function(){ guardarAtaNoDrive(a.id, false); }); });
   var r=$("btnReabrir"); if(r) r.addEventListener("click", function(){ pedirReabertura(a.id); });
   var d=$("btnEliminar"); if(d) d.addEventListener("click", function(){
-    confirmar("Eliminar rascunho?", "A ata n.º "+a.numero+" ainda não foi fechada. Esta ação não pode ser desfeita.", function(){ Store.remove(a.id).then(function(){ toast("Rascunho eliminado."); navTo({name:"home"}); }); });
+    var rasc = estadoAta(a)==="rascunho" && !(a.fechos||[]).length;
+    confirmar(rasc? "Eliminar rascunho?" : "Eliminar a ata n.º "+a.numero+"?", rasc? "A ata n.º "+a.numero+" ainda não foi fechada. Esta ação não pode ser desfeita." : "A ata n.º "+a.numero+" sai do livro de atas. Esta ação não pode ser desfeita.", function(){ Store.remove(a.id).then(function(){ toast(rasc? "Rascunho eliminado." : "Ata eliminada."); navTo({name:"home"}); }); });
   });
   var da=$("btnEliminarAuth"); if(da) da.addEventListener("click", function(){
     pedirAutorizacao("Eliminar a ata n.º "+a.numero, "Eliminar uma ata do livro é uma ação grave. Precisa da autorização de dois membros da Direção.", function(){
@@ -997,8 +1023,8 @@ function collectForm(){
     var k=el.getAttribute("data-f");
     cur[k] = el.type==="checkbox" ? el.checked : el.value;
   });
-  var m=String(cur.numero||"").match(/^(\d+)\s*\/\s*(\d{4})$/);
-  if(m){ cur.seq=Number(m[1]); cur.ano=Number(m[2]); }
+  var pn=partesNumero(cur.numero);
+  if(pn){ cur.seq=pn.n; cur.ano=pn.ano || (cur.data? Number(String(cur.data).slice(0,4)) : cur.ano); }
   cur.presencas=(a.presencas||[]).map(function(p,i){ var cb=document.querySelector('#app [data-pres="'+i+'"]'); return Object.assign({},p,{presente: cb? cb.checked : p.presente}); });
   cur.ordem=Array.prototype.map.call(document.querySelectorAll("#app [data-ordem]"), function(el){ return el.value; });
   var ed=$("editor"); if(ed) cur.corpo=sanitize(ed.innerHTML);
@@ -1243,6 +1269,7 @@ function paginar(a, container){
 }
 
 function abrirImpressao(id){
+  var a0=findAta(id); if(a0 && a0.pdfPath){ abrirPdfAta(id); return; }
   flushSave().then(function(){
     var a=findAta(id); if(!a) return;
     $("printOverlay").classList.add("show");
@@ -1256,6 +1283,202 @@ function fecharImpressao(){ $("printOverlay").classList.remove("show"); document
 $("btnImprimir").addEventListener("click", function(){ window.print(); });
 $("btnFecharPrint").addEventListener("click", fecharImpressao);
 
+
+/* ============================================================
+   ATAS ANTIGAS EM PDF
+   As atas anteriores ao programa são carregadas em PDF (balde privado «atas-pdf»). Cada uma fica no livro com o seu número,
+   data e tipo, e abre-se a ver o PDF; as atas novas continuam a ser escritas no editor.
+   ============================================================ */
+var BALDE_ATAS='atas-pdf', PDF_MAX=25*1024*1024;
+var pdfUrls={};                 /* id da ata -> endereço local (blob) do PDF já descarregado */
+var antigas=[];                 /* ficheiros escolhidos para carregar: {file, numero, data, tipo, estado} */
+/* pedidos ao armazenamento de ficheiros: pela Gestão quando o programa corre dentro dela, diretamente quando corre sozinho */
+function fichPedido(caminho, opts){
+  opts=opts||{};
+  var viaGestao=false; try{ viaGestao=!!(window.parent && window.parent!==window && parent.ARCA && parent.ARCA.api); }catch(e){}
+  if(viaGestao) return parent.ARCA.api(caminho, opts);
+  var h={'apikey':SUPA_KEY,'Authorization':'Bearer '+((supaSession&&supaSession.access_token)||SUPA_KEY)}; if(opts.headers) Object.assign(h, opts.headers);
+  return fetch(SUPA_URL+caminho,{method:opts.method||'GET',headers:h,body:opts.body||null}).then(function(res){
+    if(opts.raw) return res;
+    return res.text().then(function(t){ if(!res.ok) throw new Error(t||('Erro '+res.status)); try{ return t?JSON.parse(t):null; }catch(e){ return t; } });
+  });
+}
+function pdfGuardar(caminho, ficheiro){
+  /* dentro da Gestão o pedido é feito pela janela de fora, que só reconhece ficheiros criados por ela: copia-se o PDF para um Blob dessa janela */
+  var corpo=ficheiro; try{ if(window.parent && window.parent!==window && parent.Blob) corpo=new parent.Blob([ficheiro],{type:'application/pdf'}); }catch(e){}
+  return fichPedido('/storage/v1/object/'+BALDE_ATAS+'/'+caminho, {method:'POST', body:corpo, headers:{'Content-Type':'application/pdf','x-upsert':'true'}});
+}
+function pdfApagar(caminho){ return fichPedido('/storage/v1/object/'+BALDE_ATAS+'/'+caminho, {method:'DELETE'}); }
+function pdfLer(a){
+  if(pdfUrls[a.id]) return Promise.resolve(pdfUrls[a.id]);
+  return fichPedido('/storage/v1/object/'+BALDE_ATAS+'/'+a.pdfPath, {raw:true}).then(function(res){
+    if(!res.ok) throw new Error('não foi possível ler o PDF (erro '+res.status+')');
+    return res.blob();
+  }).then(function(b){ var u=URL.createObjectURL(new Blob([b],{type:'application/pdf'})); pdfUrls[a.id]=u; return u; });
+}
+function novoCaminhoPdf(){ return 'ata-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)+'.pdf'; }
+function abrirPdfAta(id){
+  var a=findAta(id); if(!a || !a.pdfPath) return;
+  var w=null; try{ w=window.open('','_blank'); }catch(e){}
+  pdfLer(a).then(function(u){ if(w) w.location.href=u; else window.open(u,'_blank'); },
+    function(e){ if(w) w.close(); toast('Não foi possível abrir o PDF: '+String((e&&e.message)||e).slice(0,120)); });
+}
+function descarregarPdfAta(id){
+  var a=findAta(id); if(!a || !a.pdfPath) return;
+  pdfLer(a).then(function(u){ var l=document.createElement('a'); l.href=u; l.download=a.pdfNome || nomeFicheiroAta(a); document.body.appendChild(l); l.click(); l.remove(); },
+    function(e){ toast('Não foi possível descarregar o PDF: '+String((e&&e.message)||e).slice(0,120)); });
+}
+function seqAnoDe(numero, data){
+  var p=partesNumero(numero), anoData = data ? Number(String(data).slice(0,4)) : new Date().getFullYear();
+  return p ? {seq:p.n, ano:p.ano||anoData} : {seq:0, ano:anoData};
+}
+
+/* ---- ver uma ata antiga: dados editáveis + PDF ---- */
+function renderAtaPdf(a){
+  state.lastSaved=a.atualizadaEm;
+  var html='<div class="page-head"><div>'+pillHtml(a)+'<h2 style="margin-top:6px">Ata n.º '+esc(a.numero)+'</h2><div class="sub">'+esc(a.tipo)+' · '+fmtDate(a.data)+'</div></div>'
+    +'<div class="actions">'
+    +'<button class="btn btn-primary" id="pdfGuardarDados">💾 Guardar dados</button>'
+    +'<button class="btn btn-ghost" id="pdfAbrir">📄 Abrir o PDF</button>'
+    +'<button class="btn btn-ghost" id="pdfDescarregar">⬇ Descarregar</button>'
+    +'</div></div>';
+  html+='<div class="status-banner ok"><span class="grow">Ata antiga, guardada em <b>PDF</b>. O texto está no ficheiro; aqui podes corrigir o número, a data, o tipo de reunião e o assunto, para a encontrares na lista e na pesquisa.</span></div>';
+  html+='<div class="section"><h3>Reunião</h3><div class="field-grid">'
+    +'<div class="field"><label>Número</label><input type="text" id="pdfNumero" value="'+esc(a.numero)+'"></div>'
+    +'<div class="field span2"><label>Tipo de reunião</label><select id="pdfTipo">'+TIPOS.map(function(t){ return '<option'+(t===a.tipo?" selected":"")+'>'+esc(t)+'</option>'; }).join("")+'</select></div>'
+    +'<div class="field"><label>Data</label><input type="date" id="pdfData" value="'+esc(a.data)+'"></div>'
+    +'<div class="field full"><label>Assunto / ordem de trabalhos (opcional — um ponto por linha)</label><textarea id="pdfOrdem" placeholder="Ex.: Aprovação do relatório e contas">'+esc((a.ordem||[]).filter(Boolean).join("\n"))+'</textarea></div>'
+    +'</div></div>';
+  html+='<div class="section"><h3>Documento <span class="hint">'+esc(a.pdfNome||"")+'</span></h3><div id="pdfCaixa" style="min-height:120px"><div class="empty-state">A carregar o PDF…</div></div></div>';
+  html+='<div class="section"><h3>Ficheiro</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<label class="btn btn-ghost btn-sm" style="cursor:pointer">🔁 Substituir o PDF<input type="file" id="pdfTrocar" accept="application/pdf,.pdf" style="display:none"></label>'
+    +'<button class="btn btn-danger btn-sm" id="pdfEliminar">Eliminar ata</button>'
+    +'<span style="font-size:12px;color:var(--ink-muted)">Carregada em '+fmtDateTime(a.criadaEm)+'</span></div></div>';
+  $("app").innerHTML=html;
+
+  $("pdfAbrir").addEventListener("click", function(){ abrirPdfAta(a.id); });
+  $("pdfDescarregar").addEventListener("click", function(){ descarregarPdfAta(a.id); });
+  $("pdfGuardarDados").addEventListener("click", function(){
+    var numero=$("pdfNumero").value.trim(), data=$("pdfData").value;
+    if(!numero){ toast("Falta o número da ata."); return; }
+    if(!data){ toast("Falta a data da reunião."); return; }
+    if(state.atas.some(function(x){ return x.id!==a.id && String(x.numero).trim()===numero; })){ toast("Já existe outra ata com o n.º "+numero+"."); return; }
+    var sa=seqAnoDe(numero, data), agora=new Date().toISOString();
+    var patch={numero:numero, seq:sa.seq, ano:sa.ano, tipo:$("pdfTipo").value, data:data,
+      ordem:$("pdfOrdem").value.split("\n").map(function(l){ return l.trim(); }).filter(Boolean), atualizadaEm:agora};
+    state.lastSaved=agora;
+    Store.update(a.id, patch).then(function(){ toast("Dados da ata guardados."); renderAta(a.id); })
+      .catch(function(e){ toast("Não foi possível guardar: "+String((e&&e.message)||e).slice(0,120)); });
+  });
+  $("pdfTrocar").addEventListener("change", function(){
+    var f=this.files && this.files[0]; if(!f) return;
+    if(!/\.pdf$/i.test(f.name) && f.type!=="application/pdf"){ toast("Escolhe um ficheiro PDF."); return; }
+    if(f.size>PDF_MAX){ toast("O PDF tem mais de 25 MB."); return; }
+    var novo=novoCaminhoPdf(), antigo=a.pdfPath, agora=new Date().toISOString();
+    toast("A carregar o PDF novo…");
+    pdfGuardar(novo, f).then(function(){ state.lastSaved=agora; return Store.update(a.id, {pdfPath:novo, pdfNome:f.name, atualizadaEm:agora}); })
+      .then(function(){ if(pdfUrls[a.id]){ try{ URL.revokeObjectURL(pdfUrls[a.id]); }catch(e){} delete pdfUrls[a.id]; } pdfApagar(antigo).catch(function(){}); toast("PDF substituído."); renderAta(a.id); })
+      .catch(function(e){ toast("Não foi possível substituir o PDF: "+String((e&&e.message)||e).slice(0,120)); });
+  });
+  $("pdfEliminar").addEventListener("click", function(){
+    var apagar=function(){ var cam=a.pdfPath; Store.remove(a.id).then(function(){ pdfApagar(cam).catch(function(){}); if(pdfUrls[a.id]){ try{ URL.revokeObjectURL(pdfUrls[a.id]); }catch(e){} delete pdfUrls[a.id]; } toast("Ata eliminada."); navTo({name:"home"}); })
+      .catch(function(e){ toast("Não foi possível eliminar: "+String((e&&e.message)||e).slice(0,120)); }); };
+    if(ELIMINAR_SEM_AUTORIZACAO) confirmar("Eliminar a ata n.º "+a.numero+"?", "A ata e o PDF saem do livro de atas. Esta ação não pode ser desfeita.", apagar);
+    else pedirAutorizacao("Eliminar a ata n.º "+a.numero, "Eliminar uma ata do livro é uma ação grave. Precisa da autorização de dois membros da Direção.", apagar);
+  });
+
+  pdfLer(a).then(function(u){
+    var cx=$("pdfCaixa"); if(!cx || state.currentId!==a.id) return;
+    cx.textContent="";
+    var o=document.createElement("object"); o.type="application/pdf"; o.data=u;
+    o.style.cssText="width:100%;height:78vh;min-height:420px;border:1px solid var(--border);border-radius:12px;background:#fff";
+    var alt=document.createElement("div"); alt.className="empty-state";
+    alt.textContent="Este navegador não mostra PDF dentro da página. Usa o botão «📄 Abrir o PDF» em cima.";
+    o.appendChild(alt); cx.appendChild(o);
+  }, function(e){ var cx=$("pdfCaixa"); if(cx) cx.innerHTML='<div class="status-banner warn"><span class="grow">'+esc(String((e&&e.message)||e).slice(0,200))+'</span></div>'; });
+}
+
+/* ---- carregar atas antigas: vários PDF de uma vez ---- */
+function adivinharDoNome(nome){
+  var base=String(nome||"").replace(/\.pdf$/i,""), r={numero:"", data:""};
+  var d=base.match(/((?:19|20)\d{2})[-_. ](\d{1,2})[-_. ](\d{1,2})/), d2=base.match(/(\d{1,2})[-_. ](\d{1,2})[-_. ]((?:19|20)\d{2})/);
+  var p2=function(x){ return String(x).padStart(2,"0"); };
+  if(d && +d[2]>=1 && +d[2]<=12 && +d[3]>=1 && +d[3]<=31) r.data=d[1]+"-"+p2(d[2])+"-"+p2(d[3]);
+  else if(d2 && +d2[2]>=1 && +d2[2]<=12 && +d2[1]>=1 && +d2[1]<=31) r.data=d2[3]+"-"+p2(d2[2])+"-"+p2(d2[1]);
+  var n=base.match(/ata\D{0,8}?(\d{1,4})(?!\d)/i);
+  if(n) r.numero=String(Number(n[1]));
+  return r;
+}
+function renderAntigas(){
+  var html='<div class="page-head"><div><h2>Carregar atas antigas</h2><div class="sub">Atas anteriores a este programa, que já existem em PDF</div></div>'
+    +'<div class="actions"><label class="btn btn-primary" style="cursor:pointer">📂 Escolher PDF…<input type="file" id="antFich" accept="application/pdf,.pdf" multiple style="display:none"></label></div></div>';
+  html+='<div class="status-banner"><span class="grow">Escolhe um ou vários PDF (um por ata). Para cada um indica o <b>número</b> da ata e a <b>data</b> da reunião — por exemplo «1» ou «1/2015», como estiver escrito na ata — e carrega em <b>Carregar</b>. '
+    +'As atas ficam no livro como «Em PDF» e abrem-se a ver o documento. As atas novas continuam a ser criadas em «+ Nova ata», e a numeração segue a partir da ata com a data mais recente.</span></div>';
+  if(!antigas.length){
+    html+='<div class="empty-state">Ainda não escolheste nenhum ficheiro.</div>';
+  } else {
+    html+='<div class="table-wrap"><table><thead><tr><th>Ficheiro</th><th>Número *</th><th>Data da reunião *</th><th>Tipo de reunião</th><th>Estado</th><th></th></tr></thead><tbody>'
+      +antigas.map(function(x,i){
+        var feito = x.estado==="ok", dis = (feito || x.estado==="a carregar") ? " disabled" : "";
+        return '<tr><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(x.file.name)+'">'+esc(x.file.name)+'<div style="font-size:11px;color:var(--ink-muted)">'+(x.file.size/1048576).toFixed(1).replace(".",",")+' MB</div></td>'
+          +'<td><input type="text" data-ant="numero" data-i="'+i+'" value="'+esc(x.numero)+'" placeholder="ex.: 1" style="width:110px"'+dis+'></td>'
+          +'<td><input type="date" data-ant="data" data-i="'+i+'" value="'+esc(x.data)+'"'+dis+'></td>'
+          +'<td><select data-ant="tipo" data-i="'+i+'"'+dis+'>'+TIPOS.map(function(t){ return '<option'+(t===x.tipo?" selected":"")+'>'+esc(t)+'</option>'; }).join("")+'</select></td>'
+          +'<td style="font-size:12.5px;'+(x.erro?'color:var(--lock)':'')+'">'+(feito? '✓ carregada' : x.estado==="a carregar" ? 'a carregar…' : x.erro ? esc(x.erro) : 'por carregar')+'</td>'
+          +'<td>'+(feito||x.estado==="a carregar" ? '' : '<button class="btn btn-ghost btn-sm" data-ant-tirar="'+i+'" title="Tirar da lista">×</button>')+'</td></tr>';
+      }).join("")+'</tbody></table></div>';
+    var porCarregar=antigas.filter(function(x){ return x.estado!=="ok"; }).length;
+    html+='<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      +(porCarregar ? '<button class="btn btn-primary" id="antCarregar">⬆ Carregar '+porCarregar+(porCarregar===1?' ata':' atas')+'</button>' : '<span style="color:var(--primary);font-weight:600">✓ Tudo carregado.</span>')
+      +'<button class="btn btn-ghost" id="antLimpar">Limpar a lista</button>'
+      +'<span id="antProgresso" style="font-size:12.5px;color:var(--ink-muted)"></span></div>';
+  }
+  $("app").innerHTML=html;
+  $("antFich").addEventListener("change", function(){
+    var lista=Array.prototype.slice.call(this.files||[]), rej=0;
+    lista.forEach(function(f){
+      if(!/\.pdf$/i.test(f.name) && f.type!=="application/pdf"){ rej++; return; }
+      if(f.size>PDF_MAX){ rej++; return; }
+      var g=adivinharDoNome(f.name);
+      antigas.push({file:f, numero:g.numero, data:g.data, tipo:TIPOS[0], estado:"", erro:""});
+    });
+    antigas.sort(function(x,y){ return (x.data||"9999").localeCompare(y.data||"9999") || x.file.name.localeCompare(y.file.name,"pt",{numeric:true}); });
+    if(rej) toast(rej+(rej===1?" ficheiro ignorado":" ficheiros ignorados")+" (não é PDF ou tem mais de 25 MB).");
+    renderAntigas();
+  });
+  var app=$("app");
+  app.querySelectorAll("[data-ant]").forEach(function(el){ el.addEventListener("change", function(){ var x=antigas[Number(el.getAttribute("data-i"))]; if(x){ x[el.getAttribute("data-ant")]=el.value.trim(); x.erro=""; } }); });
+  app.querySelectorAll("[data-ant-tirar]").forEach(function(el){ el.addEventListener("click", function(){ antigas.splice(Number(el.getAttribute("data-ant-tirar")),1); renderAntigas(); }); });
+  var lp=$("antLimpar"); if(lp) lp.addEventListener("click", function(){ antigas=[]; renderAntigas(); });
+  var cg=$("antCarregar"); if(cg) cg.addEventListener("click", carregarAntigas);
+}
+function carregarAntigas(){
+  var pend=antigas.filter(function(x){ return x.estado!=="ok"; }), ok=true, vistos={};
+  state.atas.forEach(function(a){ vistos[String(a.numero).trim()]=1; });
+  pend.forEach(function(x){
+    x.erro="";
+    if(!x.numero){ x.erro="falta o número"; ok=false; }
+    else if(!x.data){ x.erro="falta a data"; ok=false; }
+    else if(vistos[x.numero]){ x.erro="já existe a ata n.º "+x.numero; ok=false; }
+    else vistos[x.numero]=1;
+  });
+  if(!ok){ renderAntigas(); toast("Há linhas por completar — vê a coluna Estado."); return; }
+  var i=0, feitas=0;
+  var seguinte=function(){
+    if(i>=pend.length){ renderAntigas(); toast(feitas===1? "1 ata antiga carregada." : feitas+" atas antigas carregadas."); fazerBackupDriveAuto(); return; }
+    var x=pend[i++]; x.estado="a carregar"; renderAntigas();
+    var pr=$("antProgresso"); if(pr) pr.textContent="A carregar "+i+" de "+pend.length+"…";
+    var caminho=novoCaminhoPdf(), sa=seqAnoDe(x.numero, x.data), agora=new Date().toISOString();
+    pdfGuardar(caminho, x.file).then(function(){
+      return Store.add({numero:x.numero, seq:sa.seq, ano:sa.ano, tipo:x.tipo, data:x.data, horaInicio:"", horaFim:"", local:"", presidiu:"", secretariou:"",
+        presencas:[], convidados:"", ausencias:"", ordem:[], corpo:"", aberturaAuto:false, fechadaEm:null, reaberta:false, reaberturas:[], versoes:[],
+        criadaEm:agora, atualizadaEm:agora, pdfPath:caminho, pdfNome:x.file.name})
+        .catch(function(e){ pdfApagar(caminho).catch(function(){}); throw e; });
+    }).then(function(){ x.estado="ok"; feitas++; }, function(e){ x.estado=""; x.erro="erro: "+String((e&&e.message)||e).slice(0,90); })
+      .then(seguinte);
+  };
+  seguinte();
+}
 
 /* ============================================================
    EVENTOS GLOBAIS
