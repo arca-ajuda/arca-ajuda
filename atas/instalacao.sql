@@ -60,3 +60,15 @@ create policy "pins_utilizadores_autenticados"
 
 -- Índices úteis
 create index if not exists atas_ano_seq_idx on public.atas (ano desc, seq desc);
+
+-- ============================================================
+-- dez/2026 — Atas antigas em PDF (migração «atas_antigas_em_pdf», já aplicada no projeto)
+-- ============================================================
+alter table public.atas add column if not exists pdf_path text;
+alter table public.atas add column if not exists pdf_nome text;
+-- Os PDF ficam no balde privado «atas-pdf» (25 MB por ficheiro, só application/pdf),
+-- com políticas de leitura/gravação/alteração/eliminação em storage.objects para a Direção
+-- (e_direcao(), app_ok(array['atas']) e, para escrever, not e_leitura()).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('atas-pdf', 'atas-pdf', false, 26214400, array['application/pdf'])
+on conflict (id) do nothing;
